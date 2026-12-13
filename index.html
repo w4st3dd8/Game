@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кто хочет стать миллионером - Сетевая</title>
+<!-- Подключаем Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+/* --- ТВОИ РОДНЫЕ СТИЛИ --- */
+:root{
+  --gold:#ffd36a;--gold2:#f3a927;--gold3:#fff0bd;
+  --navy:#03091d;--blue:#102b68;--blue2:#1b3f8d;
+  --panel:rgba(7,19,55,.82);--line:rgba(151,198,255,.42);
+  --muted:#a9c5ef;--green:#29d477;--red:#ff5d66;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden}
+body{font-family:Inter,"Segoe UI",Arial,sans-serif;background:#020817;color:#fff;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+
+#game-container { display: none; width: 100vw; height: 100vh; }
+#game-container.active { display: block; }
+
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;zoom:var(--s,1);overflow:hidden;background:radial-gradient(ellipse at 50% 34%,rgba(36,91,190,.34),transparent 52%)}
+#bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 8%,rgba(72,150,255,.2),transparent 40%),radial-gradient(ellipse at 50% 54%,rgba(12,48,126,.36),transparent 65%),linear-gradient(180deg,#03091d 0%,#071638 48%,#020817 100%)}
+#bg:before,#bg:after{content:"";position:absolute;inset:-20%;pointer-events:none}
+#bg:before{background:repeating-linear-gradient(115deg,transparent 0 110px,rgba(115,177,255,.025) 111px 113px);transform:perspective(700px) rotateX(58deg) translateY(28%)}
+#bg:after{background:radial-gradient(circle at 50% 40%,transparent 35%,rgba(0,0,0,.48) 100%)}
+.ring{position:absolute;left:420px;top:-440px;width:1080px;height:1050px;border-radius:50%;border:2px solid rgba(112,188,255,.22);box-shadow:0 0 0 22px rgba(89,157,255,.025),0 0 90px rgba(64,156,255,.18),inset 0 0 90px rgba(64,156,255,.12)}
+.emblem{position:absolute;left:760px;top:35px;width:400px;height:400px;filter:drop-shadow(0 18px 50px rgba(0,0,0,.42))}
+.players{position:absolute;left:54px;top:42px;width:390px;display:flex;flex-direction:column;gap:12px}
+.chip{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 20px;border:1px solid rgba(139,185,255,.24);border-radius:14px;background:linear-gradient(110deg,rgba(10,27,72,.88),rgba(7,15,43,.78));box-shadow:0 8px 26px rgba(0,0,0,.18);font-size:25px;color:#a9c5ef;backdrop-filter:blur(8px)}
+.chip b{color:#eaf3ff;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip span{font-variant-numeric:tabular-nums;white-space:nowrap;color:#c5d8f5}
+.chip.now{border-color:rgba(255,211,106,.9);box-shadow:0 0 0 1px rgba(255,211,106,.16),0 0 28px rgba(255,190,67,.12)}
+.chip.now span{color:var(--gold)}
+.ladder{position:absolute;right:54px;top:42px;width:330px;height:500px;list-style:none;padding:12px;display:flex;flex-direction:column;border:1px solid rgba(139,185,255,.25);border-radius:16px;background:linear-gradient(155deg,rgba(10,27,72,.9),rgba(4,12,36,.88));box-shadow:0 16px 44px rgba(0,0,0,.25);backdrop-filter:blur(10px)}
+.ladder li{flex:1;display:flex;justify-content:space-between;align-items:center;padding:0 14px;border-radius:8px;font-size:22px;color:#ffd36a;font-variant-numeric:tabular-nums;transition:background .25s,transform .25s}
+.ladder li span:first-child{width:34px;font-size:17px;color:#91add9}
+.ladder li.safe{color:#fff;font-weight:750}
+.ladder li.done{opacity:.3}
+.ladder li.now{background:linear-gradient(90deg,#ffe6a0,#f4ae35);color:#281900;font-weight:800;transform:scale(1.025);box-shadow:0 4px 18px rgba(255,188,62,.22)}
+.ladder li.now span:first-child{color:#281900}
+.info{position:absolute;left:180px;width:1560px;top:535px;display:flex;justify-content:space-between;font-size:25px;color:#a9c5ef;letter-spacing:.2px}
+.info b{color:#fff;font-weight:700}
+.hint{position:absolute;left:180px;width:1560px;top:579px;height:46px;line-height:46px;text-align:center;font-size:27px;color:#c2d8fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.hint b{color:var(--gold);font-weight:750}
+.tools{position:absolute;left:0;width:1920px;top:635px;height:64px;display:flex;justify-content:center;align-items:center;gap:14px}
+.btn{padding:13px 27px;border-radius:999px;border:1px solid rgba(163,202,255,.65);background:linear-gradient(180deg,rgba(39,70,139,.95),rgba(12,29,79,.98));box-shadow:0 6px 18px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.14);font-size:23px;font-weight:650;letter-spacing:.1px;transition:transform .18s,filter .18s,box-shadow .18s}
+.btn:hover:not(:disabled){filter:brightness(1.2);transform:translateY(-2px);box-shadow:0 9px 24px rgba(0,0,0,.28),0 0 18px rgba(91,165,255,.15)}
+.btn:active:not(:disabled){transform:translateY(0)}
+.btn:disabled{opacity:.28;cursor:default;filter:grayscale(.4)}
+.btn.used{text-decoration:line-through}
+.btn.primary{background:linear-gradient(180deg,#ffe7a0,#f0a923);border-color:#fff0bf;color:#241600;font-weight:800;box-shadow:0 7px 22px rgba(245,174,49,.2),inset 0 1px rgba(255,255,255,.65)}
+#final,#next{display:none}
+#final.show,#next.show{display:inline-block}
+.question,.answer{--cut:42px;--f1:#173d88;--f2:#081b4c;--b1:#a8d7ff;--b2:#4778c5;position:relative;isolation:isolate;clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% 50%,calc(100% - var(--cut)) 100%,var(--cut) 100%,0 50%);background:linear-gradient(180deg,var(--b1),var(--b2));filter:drop-shadow(0 10px 20px rgba(0,0,0,.28))}
+.question:before,.answer:before{content:"";position:absolute;inset:3px;z-index:-1;clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% 50%,calc(100% - var(--cut)) 100%,var(--cut) 100%,0 50%);background:linear-gradient(180deg,var(--f1),var(--f2))}
+.qwrap{position:absolute;left:0;width:1920px;top:710px;height:124px}
+.qwrap:before{content:"";position:absolute;left:0;right:0;top:60px;height:2px;background:linear-gradient(90deg,transparent,rgba(179,219,255,.7) 15%,rgba(179,219,255,.7) 85%,transparent);box-shadow:0 0 18px rgba(102,176,255,.35)}
+.question{position:absolute;left:180px;width:1560px;height:124px;--cut:62px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 130px;font-size:43px;font-weight:650;line-height:1.2;text-shadow:0 2px 12px rgba(0,0,0,.45)}
+.answers{position:absolute;left:180px;width:1560px;top:858px;display:grid;grid-template-columns:1fr 1fr;gap:16px 30px}
+.answer{height:88px;border:0;padding:0 78px;display:flex;align-items:center;gap:14px;text-align:left;font-size:36px;color:#fff;transition:opacity .2s,filter .2s;filter:drop-shadow(0 7px 12px rgba(0,0,0,.25))}
+.answer .l{position:relative;z-index:1;color:var(--gold);font-weight:850}
+.answer .l:after{content:":"}
+.answer .t{position:relative;z-index:1;flex:1}
+.answer .pct{position:relative;z-index:1;color:#c8ddfb;font-size:27px;font-variant-numeric:tabular-nums}
+.answer .fill{position:absolute;left:0;top:0;bottom:0;width:0;z-index:0;background:linear-gradient(90deg,rgba(115,192,255,.34),rgba(115,192,255,.08));transition:width .6s ease}
+.answer:hover:not(:disabled){--f1:#2456ad;--f2:#102d6d;filter:brightness(1.13) drop-shadow(0 9px 16px rgba(0,0,0,.3))}
+.answer:disabled{cursor:default}
+.answer.sel{--f1:#ffe7a0;--f2:#e9a326;--b1:#fff3c9;--b2:#d98a12;color:#251700}
+.answer.sel .l,.answer.sel .pct{color:#251700}
+.answer.ok{--f1:#2ce080;--f2:#087c43;--b1:#c4ffe0;--b2:#18a65d;color:#fff}
+.answer.ok .l{color:#fff}
+.answer.bad{--f1:#ff7378;--f2:#a91f32;--b1:#ffd0d0;--b2:#c33142;color:#fff}
+.answer.bad .l{color:#fff}
+.answer.gone{opacity:.12;filter:grayscale(1)}
+
+.overlay{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(9,24,65,.82),rgba(1,5,19,.94));display:flex;align-items:center;justify-content:center;z-index:10;backdrop-filter:blur(10px)}
+.card{max-width:920px;width:100%;padding:58px 76px;text-align:center;display:flex;flex-direction:column;gap:22px;align-items:center;border:1px solid rgba(180,216,255,.55);border-radius:30px;background:linear-gradient(145deg,rgba(24,58,128,.97),rgba(5,16,50,.99));box-shadow:0 28px 100px rgba(0,0,0,.6),inset 0 1px rgba(255,255,255,.12);position:relative;overflow:hidden}
+.card h1{font-size:50px;line-height:1.2;font-weight:800;letter-spacing:-.7px;text-shadow:0 4px 20px rgba(0,0,0,.24)}
+.card p{color:#c3d8f8;font-size:27px;line-height:1.45}
+.card .sum{font-size:82px;font-weight:850;color:var(--gold);font-variant-numeric:tabular-nums;text-shadow:0 5px 25px rgba(255,187,57,.22)}
+.card .btn{margin-top:8px;padding:18px 54px;font-size:29px}
+.names{display:flex;flex-direction:column;gap:13px;width:100%}
+.names input{width:100%;padding:17px 26px;border:1px solid rgba(163,202,255,.5);border-radius:999px;background:rgba(2,10,35,.6);font-size:27px;text-align:center;transition:border .2s,background .2s;color:white;}
+.names input:focus{border-color:var(--gold);background:rgba(2,10,35,.85);outline:none}
+.names input::placeholder{color:#819bc4}
+.rows{width:100%;display:flex;flex-direction:column;gap:12px;text-align:left}
+.rows div{display:flex;justify-content:space-between;padding:17px 26px;border:1px solid rgba(156,200,255,.3);border-radius:16px;background:rgba(5,10,50,.48);font-size:30px}
+.rows div.win{border-color:var(--gold);background:rgba(255,190,70,.1);box-shadow:0 0 24px rgba(255,190,70,.1)}
+.rows span:last-child{font-variant-numeric:tabular-nums;color:var(--gold);font-weight:750}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* СЕКРЕТНАЯ КНОПКА */
+.secret-host-btn { position: fixed; bottom: 10px; right: 10px; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, 0.05); border: none; cursor: pointer; transition: 0.3s; z-index: 9999; }
+.secret-host-btn:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* ЭКРАН ИГРОКА */
+#player-screen { display: none; width: 100vw; height: 100vh; flex-direction: column; align-items: center; justify-content: center; background: #03091d; padding: 20px; }
+.player-btn { width: 100%; max-width: 600px; padding: 25px; margin-bottom: 20px; border-radius: 15px; border: 2px solid #4778c5; background: #102b68; color: #fff; font-size: 24px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+.player-btn:hover { background: #1b3f8d; }
+.player-q-box { width: 100%; max-width: 800px; background: #102b68; padding: 40px; border-radius: 20px; text-align: center; font-size: 32px; font-weight: bold; margin-bottom: 30px; border: 2px solid #4778c5; }
+</style>
+</head>
+<body>
+
+<div id="secret-host-btn-container"></div>
+
+<!-- ГЛАВНЫЙ ЭКРАН (ВЫБОР) -->
+<div id="menu-screen" style="display:flex; width:100vw; height:100vh; align-items:center; justify-content:center; background:#03091d;">
+    <div class="card" style="max-width:600px;">
+        <h1>Кто хочет стать миллионером</h1>
+        <p>Онлайн-версия для друзей</p>
+        <button class="btn primary" id="btn-player-mode">Войти в игру по коду</button>
+    </div>
+</div>
+
+<!-- ЭКРАН ИГРОКА -->
+<div id="player-screen">
+    <div id="player-lobby" style="text-align:center;">
+        <h1 style="color:#ffd36a; margin-bottom:20px;">Вход в игру</h1>
+        <input type="text" id="player-name" placeholder="Ваше имя" style="width:100%; max-width:400px; padding:15px; margin-bottom:15px; border-radius:10px; border:1px solid #4778c5; background:#081b4c; color:white; text-align:center; font-size:20px;">
+        <input type="text" id="player-code" placeholder="Код комнаты" maxlength="6" style="width:100%; max-width:400px; padding:15px; margin-bottom:15px; border-radius:10px; border:1px solid #4778c5; background:#081b4c; color:white; text-align:center; font-size:20px;">
+        <br>
+        <button class="player-btn" id="btn-join">Войти</button>
+        <button class="player-btn" style="background:#081b4c; border-color:#334;" id="btn-back-home">Назад</button>
+    </div>
+
+    <div id="player-wait" style="display:none; text-align:center;">
+        <h1 style="color:#ffd36a; margin-bottom:20px;">Вы в комнате!</h1>
+        <p style="color:#a9c5ef; font-size:24px;">Ждем, когда ведущий начнет игру...</p>
+    </div>
+
+    <div id="player-game" style="display:none; flex-direction:column; align-items:center; width:100%;">
+        <div class="player-q-box" id="p-question">Ожидание вопроса...</div>
+        <div id="p-answers" style="display:grid; grid-template-columns:1fr 1fr; gap:15px; width:100%; max-width:800px;">
+            <button class="player-btn" onclick="sendAnswer(0)">A: Вариант 1</button>
+            <button class="player-btn" onclick="sendAnswer(1)">B: Вариант 2</button>
+            <button class="player-btn" onclick="sendAnswer(2)">C: Вариант 3</button>
+            <button class="player-btn" onclick="sendAnswer(3)">D: Вариант 4</button>
+        </div>
+        <h3 id="p-status" style="color:#ffd36a; margin-top:20px;"></h3>
+    </div>
+</div>
+
+<!-- ИГРОВОЙ ЭКРАН (ВЕДУЩИЙ) -->
+<div id="game-container">
+  <div id="stage">
+    <div id="bg"></div>
+    <div class="ring"></div>
+    <svg class="emblem" viewBox="0 0 400 400" aria-hidden="true">
+      <defs>
+        <radialGradient id="eg" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#7a3fd1"/><stop offset=".6" stop-color="#3b1a8c"/><stop offset="1" stop-color="#1c0a52"/></radialGradient>
+        <path id="arcT" d="M 52,200 A 148,148 0 0 1 348,200"/>
+        <path id="arcB" d="M 32,200 A 168,168 0 0 0 368,200"/>
+      </defs>
+      <circle cx="200" cy="200" r="194" fill="url(#eg)" stroke="#9cc8ff" stroke-width="6"/>
+      <circle cx="200" cy="200" r="132" fill="none" stroke="#d9a441" stroke-width="3" opacity=".7"/>
+      <text font-size="31" font-weight="700" fill="#e9c46a" letter-spacing="3" text-anchor="middle"><textPath href="#arcT" startOffset="50%">КТО ХОЧЕТ СТАТЬ</textPath></text>
+      <text font-size="31" font-weight="700" fill="#e9c46a" letter-spacing="3" text-anchor="middle"><textPath href="#arcB" startOffset="50%">МИЛЛИОНЕРОМ</textPath></text>
+      <text x="200" y="214" font-size="42" font-weight="800" fill="#fff" stroke="#2a1470" stroke-width="1.5" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif">МИЛЛИОНЕРОМ</text>
+    </svg>
+
+    <div class="players" id="players"></div>
+    <ol class="ladder" id="ladder"></ol>
+
+    <div class="info"><div id="step"></div><div id="tier"></div></div>
+    <div class="hint" id="hint"></div>
+    <div class="tools">
+      <button class="btn" id="fifty">50:50</button>
+      <button class="btn" id="call">Звонок другу</button>
+      <button class="btn" id="aud">Помощь зала</button>
+      <button class="btn" id="walk">Забрать деньги</button>
+      <button class="btn primary" id="final">Ответ окончательный</button>
+      <button class="btn primary" id="next">Следующий вопрос</button>
+    </div>
+
+    <div class="qwrap"><div class="question" id="question"></div></div>
+    <div class="answers" id="answers"></div>
+
+    <div class="overlay" id="overlay"><div class="card" id="card"></div></div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. ПОДКЛЮЧЕНИЕ К SUPABASE
+// ==========================================
+const SUPABASE_URL = 'https://ffntbrcizfyfbkmaqto.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_EE06IAWuJqedLomBGVVENw_YGQ0uOVn';
+const HOST_PASSWORD = 'HardFamily';
+
+const { createClient } = supabase;
+const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ==========================================
+// 2. БАЗА ВОПРОСОВ
+// ==========================================
+const TIERS = [
+  [
+    ["Как зовут главного героя фильма «Один дома»?", "Кевин", "Гарри", "Базз", "Марв"],
+    ["Сколько игроков одной футбольной команды находится на поле?", "11", "10", "9", "12"]
+  ],
+  [
+    ["В каком году вышла первая GTA?", "1997", "2001", "2004", "1995"],
+    ["Как называется столица Японии?", "Токио", "Осака", "Киото", "Пекин"]
+  ],
+  [
+    ["Как называется эффект преломления света?", "Преломление", "Отражение", "Испарение", "Магнетизм"],
+    ["Какая страна выиграла ЧМ по футболу 2022?", "Аргентина", "Франция", "Бразилия", "Германия"]
+  ]
+];
+const AMOUNTS=[500,1000,2000,3000,5000,10000,15000,25000,50000,100000,200000,400000,800000,1500000,3000000];
+const SAFE=[4,9];
+const TIER_NAMES=["Шуточные загадки","Загадки средней сложности","Сложные загадки"];
+const AUD_BASE=[84,66,46];
+const fmt=n=>n.toLocaleString('ru-RU')+' ₽';
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shuffle=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a};
+
+let currentRoomId = null;
+let currentPlayerId = null;
+let players=[],pools=[],pIdx=0,qs=[],i=0,phase='idle',sel=-1,used={},callT=null,walkArmed=false,walkTO=null;
+
+// --- ИНИЦИАЛИЗАЦИЯ UI ---
+const answersEl=$('answers');
+['A','B','C','D'].forEach((L,k)=>{
+  const b=document.createElement('button');
+  b.className='answer';
+  b.innerHTML='<i class="fill"></i><span class="l">'+L+'</span><span class="t"></span><span class="pct"></span>';
+  b.onclick=()=>pick(k);
+  answersEl.appendChild(b);
+});
+const AE=[...answersEl.children];
+const ladderEl=$('ladder');
+for(let k=14;k>=0;k--){
+  const li=document.createElement('li');
+  li.dataset.k=k;
+  li.innerHTML='<span>'+(k+1)+'</span><span>'+fmt(AMOUNTS[k])+'</span>';
+  if(SAFE.includes(k))li.classList.add('safe');
+  ladderEl.appendChild(li);
+}
+function paintLadder(){
+  ladderEl.querySelectorAll('li').forEach(li=>{
+    const k=+li.dataset.k;
+    li.classList.toggle('now',k===i&&qs.length>0&&phase!=='idle');
+    li.classList.toggle('done',k<i);
+  });
+}
+function paintPlayers(){
+  $('players').innerHTML=players.map((p,k)=>
+    '<div class="chip'+(k===pIdx&&phase!=='idle'&&phase!=='final'?' now':'')+'"><b>'+esc(p.name)+'</b><span>'+(p.result===null?'—':fmt(p.result))+'</span></div>').join('');
+}
+function overlay(html){$('card').innerHTML=html;$('overlay').classList.add('show')}
+function hideOverlay(){$('overlay').classList.remove('show')}
+
+// --- СЕКРЕТНАЯ КНОПКА ---
+document.getElementById('secret-host-btn-container').innerHTML = '<button class="secret-host-btn" onclick="promptHost()"></button>';
+window.promptHost = function() {
+    const pass = prompt('Введите пароль ведущего:');
+    if (pass === HOST_PASSWORD) {
+        $('menu-screen').style.display = 'none';
+        $('player-screen').style.display = 'none';
+        $('game-container').classList.add('active');
+        showHostPanel();
+    } else if (pass !== null) { alert('Неверный пароль'); }
+};
+
+// --- КНОПКИ МЕНЮ ---
+$('btn-player-mode').onclick = () => {
+    $('menu-screen').style.display = 'none';
+    $('player-screen').style.display = 'flex';
+};
+$('btn-back-home').onclick = () => {
+    $('player-screen').style.display = 'none';
+    $('menu-screen').style.display = 'flex';
+};
+$('btn-join').onclick = joinRoom;
+
+// --- ПАНЕЛЬ ВЕДУЩЕГО ---
+function showHostPanel() {
+    overlay('<h1>Панель ведущего</h1><p>Создайте комнату, чтобы игроки могли подключиться.</p><button class="btn primary" id="go">Создать игру</button>');
+    $('go').onclick = createRoom;
+}
+
+async function createRoom() {
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const { data, error } = await supabaseClient.from('rooms').insert([{ code }]).select().single();
+    
+    if (error) { alert('Ошибка БД: ' + error.message); return; }
+    currentRoomId = data.id;
+    
+    overlay('<h1>Комната создана!</h1><div style="font-size: 50px; color: #ffd36a; font-weight: bold; margin: 20px 0;">' + code + '</div><p>Скинь код друзьям. Ждем подключения...</p><div id="lobby-players" style="font-size:20px; color:#a9c5ef;">Игроков: 0</div><button class="btn primary" id="go" style="margin-top:20px;">Начать игру</button>');
+    
+    supabaseClient.channel('room-' + code)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'players' }, payload => {
+            const p = payload.new;
+            if (p.room_id === currentRoomId) {
+                const count = document.querySelectorAll('.player-item').length + 1;
+                const lobbyDiv = $('lobby-players');
+                if (lobbyDiv) lobbyDiv.innerHTML = 'Игроков: ' + count;
+            }
+        }).subscribe();
+
+    $('go').onclick = async () => {
+        await supabaseClient.from('rooms').update({ status: 'playing' }).eq('id', currentRoomId);
+        hideOverlay();
+        startGame();
+    };
+}
+
+// --- ВХОД ИГРОКА ---
+async function joinRoom() {
+    const name = $('player-name').value.trim();
+    const code = $('player-code').value.trim();
+    if (!name || !code) { alert('Введите имя и код!'); return; }
+
+    const { data: room, error } = await supabaseClient.from('rooms').select('*').eq('code', code).single();
+    if (error || !room) { alert('Комната не найдена!'); return; }
+    if (room.status === 'playing') { alert('Игра уже началась!'); return; }
+
+    currentRoomId = room.id;
+    const { data: player, error: pErr } = await supabaseClient.from('players').insert([{ room_id: currentRoomId, name: name }]).select().single();
+    if (pErr) { alert('Ошибка: ' + pErr.message); return; }
+    
+    currentPlayerId = player.id;
+    $('player-lobby').style.display = 'none';
+    $('player-wait').style.display = 'block';
+
+    supabaseClient.channel('game-start-' + code)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${currentRoomId}` }, payload => {
+            if (payload.new.status === 'playing') {
+                $('player-wait').style.display = 'none';
+                $('player-game').style.display = 'flex';
+                $('p-question').textContent = "Игра началась! Ждем вопрос от ведущего...";
+            }
+        }).subscribe();
+}
+
+function sendAnswer(option) {
+    $('p-status').textContent = "Вы выбрали: " + "ABCD"[option];
+}
+
+// --- ИГРОВАЯ ЛОГИКА ---
+function startGame() {
+  players = [{name: 'Игрок 1', result: null}, {name: 'Игрок 2', result: null}, {name: 'Игрок 3', result: null}];
+  pools = TIERS.map(shuffle);
+  pIdx = 0;
+  turnIntro();
+}
+
+function turnIntro() {
+  phase='idle';paintPlayers();
+  overlay('<p>Игрок ' + (pIdx + 1) + ' из 3</p><h1>' + esc(players[pIdx].name) + '</h1><p>Прошу в игровое кресло.</p><button class="btn primary" id="go">Сесть в кресло</button>');
+  $('go').onclick = beginTurn; $('go').focus();
+}
+
+function beginTurn() {
+  qs = [];
+  pools.forEach(pool => {
+    const start = pIdx * 5;
+    const slice = pool.slice(start, start + 5);
+    slice.forEach(r => {
+      const a = shuffle(r.slice(1));
+      qs.push({q: r[0], a, c: a.indexOf(r[1])});
+    });
+  });
+  i = 0; used = {fifty: false, call: false, aud: false}; sel = -1;
+  hideOverlay(); showQ();
+}
+
+function showQ() {
+  const q = qs[i];
+  phase='select';sel=-1;walkArmed=false;clearTimeout(walkTO);$('walk').textContent='Забрать деньги';
+  $('step').innerHTML='Вопрос <b>'+(i+1)+'</b> из 15 · <b>'+fmt(AMOUNTS[i])+'</b>';
+  $('tier').textContent=TIER_NAMES[Math.floor(i/5)];
+  $('question').textContent=q.q;
+  AE.forEach((el,k)=>{el.className='answer';el.disabled=false;el.querySelector('.t').textContent=q.a[k];el.querySelector('.pct').textContent='';el.querySelector('.fill').style.width='0'});
+  $('hint').textContent='';
+  syncTools();paintLadder();paintPlayers();
+}
+
+function syncTools(){
+  const sel_=phase==='select';
+  [['fifty','fifty'],['call','call'],['aud','aud']].forEach(([id,key])=>{
+    $(id).disabled=!sel_||used[key];$(id).classList.toggle('used',!!used[key]);
+  });
+  $('walk').disabled=!sel_;
+  $('final').classList.toggle('show',sel_&&sel>=0);
+  $('next').classList.toggle('show',phase==='right');
+}
+
+function pick(k){
+  if(phase!=='select'||AE[k].classList.contains('gone'))return;
+  AE.forEach(el=>el.classList.remove('sel'));
+  sel=k;AE[k].classList.add('sel');
+  $('hint').innerHTML='Ваш ответ: <b>'+'ABCD'[k]+'</b> — «'+esc(qs[i].a[k])+'». Ответ окончательный?';
+  syncTools();
+}
+
+function lockIn(){
+  if(phase!=='select'||sel<0)return;
+  phase='locked';AE.forEach(el=>el.disabled=true);
+  $('hint').textContent='Ответ принят…';syncTools();
+  setTimeout(reveal,1500);
+}
+
+function reveal(){
+  const c=qs[i].c;
+  AE[c].classList.remove('sel');AE[c].classList.add('ok');
+  if(sel===c){
+    if(i===14){phase='over';$('hint').textContent='Это верно!';setTimeout(()=>endTurn('Три миллиона!',AMOUNTS[14],'Вы выиграли главный приз. Невероятная игра.'),1800);}
+    else{phase='right';$('hint').textContent='Верно!';}
+  }else{
+    AE[sel].classList.remove('sel');AE[sel].classList.add('bad');
+    phase='over';$('hint').textContent='Неверно.';
+    setTimeout(()=>endTurn('Неверный ответ',safeAmount(),'Правильный ответ: '+qs[i].a[c]+'. Выигрыш сгорает до последней несгораемой суммы.'),2000);
+  }
+  syncTools();paintLadder();
+}
+
+function safeAmount(){for(let k=i-1;k>=0;k--)if(SAFE.includes(k))return AMOUNTS[k];return 0}
+function next(){if(phase!=='right')return;i++;showQ()}
+
+function walk(){
+  if(phase!=='select')return;
+  const take=i>0?AMOUNTS[i-1]:0;
+  if(!walkArmed){
+    walkArmed=true;$('walk').textContent='Точно забрать '+fmt(take)+'?';
+    walkTO=setTimeout(()=>{walkArmed=false;$('walk').textContent='Забрать деньги'},3500);return;
+  }
+  clearTimeout(walkTO);phase='over';syncTools();
+  endTurn('Деньги забраны',take,'Правильный ответ был: '+qs[i].a[qs[i].c]+'. Иногда остановиться — лучший ход.');
+}
+
+function useFifty(){
+  if(phase!=='select'||used.fifty)return;
+  used.fifty=true;
+  const c=qs[i].c;
+  shuffle([0,1,2,3].filter(k=>k!==c&&!AE[k].classList.contains('gone'))).slice(0,2).forEach(k=>{
+    AE[k].classList.add('gone');AE[k].disabled=true;AE[k].classList.remove('sel');if(sel===k){sel=-1;$('hint').textContent=''}
+  });
+  syncTools();
+}
+
+function useAud(){
+  if(phase!=='select'||used.aud)return;
+  used.aud=true;
+  const c=qs[i].c;
+  const alive=[0,1,2,3].filter(k=>!AE[k].classList.contains('gone'));
+  const main=Math.max(30,AUD_BASE[Math.floor(i/5)]-(i%5)*2+Math.round((Math.random()-.5)*16));
+  const sh={};let rest=100-main;
+  const others=alive.filter(k=>k!==c);
+  others.forEach((k,n)=>{const v=n===others.length-1?rest:Math.round(rest*Math.random()*.7);sh[k]=v;rest-=v});
+  sh[c]=main;
+  alive.forEach(k=>{AE[k].querySelector('.pct').textContent=sh[k]+'%';AE[k].querySelector('.fill').style.width=sh[k]+'%'});
+  syncTools();
+}
+
+function useCall(){ alert("Звонок другу: пока в разработке"); }
+
+function endTurn(title,amount,text){
+  players[pIdx].result=amount;paintPlayers();
+  const last=pIdx===2;
+  overlay('<p>'+esc(players[pIdx].name)+'</p><h1>'+title+'</h1><div class="sum">'+fmt(amount)+'</div><p>'+esc(text)+'</p>'+
+    '<button class="btn primary" id="go">'+(last?'Показать итоги':'Дальше: '+esc(players[pIdx+1].name))+'</button>');
+  $('go').onclick=()=>{if(last)finalScreen();else{pIdx++;turnIntro()}};
+  $('go').focus();
+}
+
+function finalScreen(){
+  phase='final';paintPlayers();
+  const sorted=players.slice().sort((a,b)=>b.result-a.result);
+  const max=sorted[0].result;
+  const win=sorted.filter(p=>p.result===max);
+  const head=max===0?'Никто ничего не выиграл':win.length>1?'Ничья: '+win.map(p=>esc(p.name)).join(', '):'Победитель: '+esc(win[0].name);
+  overlay('<h1>'+head+'</h1><div class="rows">'+sorted.map(p=>'<div class="'+(max>0&&p.result===max?'win':'')+'"><span>'+esc(p.name)+'</span><span>'+fmt(p.result)+'</span></div>').join('')+'</div>'+
+    '<button class="btn primary" id="go">Играть снова</button>');
+  $('go').onclick=()=>{setup();showHostPanel();};$('go').focus();
+}
+
+$('fifty').onclick=useFifty;$('call').onclick=useCall;$('aud').onclick=useAud;
+$('walk').onclick=walk;$('final').onclick=lockIn;$('next').onclick=next;
+
+function fit(){
+  const W=innerWidth,H=innerHeight,s=Math.min(W/1920,H/1080),st=$('stage').style;
+  st.setProperty('--s',s);
+  st.left=Math.round((W-1920*s)/2)/s+'px';
+  st.top=Math.round((H-1080*s)/2)/s+'px';
+}
+addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>
